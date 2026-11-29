@@ -1,0 +1,10 @@
+# 签名材料永远不进仓库
+signing/
+*.keystore
+*.jks
+*.p12
+
+# 编译产物
+unpackage/
+node_modules/
+.DS_Store
