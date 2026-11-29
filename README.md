@@ -7,7 +7,7 @@
 [![uni-app x](https://img.shields.io/badge/uni--app%20x-vapor%20mode-2B7FFF?style=flat-square)](https://doc.dcloud.net.cn/uni-app-x/)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#)
 [![HBuilderX](https://img.shields.io/badge/HBuilderX-5.34-4B8BF5?style=flat-square)](https://www.dcloud.io/hbuilderx.html)
-[![Version](https://img.shields.io/badge/version-1.0.0-informational?style=flat-square)](#更新日志)
+[![Version](https://img.shields.io/badge/version-1.0.1-informational?style=flat-square)](#更新日志)
 [![APK](https://img.shields.io/badge/APK-74.77%20MB-orange?style=flat-square)](#构建与打包)
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
@@ -157,6 +157,14 @@ export const API_BASE : string = _restore()
 5. **精简版未做真机回归**：体积裁剪后结构核对通过，但本机无 arm64 设备验证运行。如出现白屏/闪退，多为某个 `uni-*` 模块被裁掉，按 `packaging/README.md` 加回即可。
 
 ## 🗓️ 更新日志
+
+### v1.0.1 · 2026-11-30
+
+- 🐞 修复数据分析三张图**画不出来**：uni-app x 已废弃 `uni.createCanvasContext` 那套旧 API，改用 `uni.createCanvasContextAsync` + W3C `CanvasRenderingContext2D`（详见 `packaging/README.md` 第七节）
+- 🐞 修复统计数字错：三个分析接口必须真翻页（原来 `pageNum` 写死 1，同一页被算两遍）
+- 🐞 修复性别统计恒为 0：后端 `commentUserSex` 是**数字** `0/1`，改成 `getNumber` 读取
+- 🎨 画布宽高改为先量容器再写像素宽，高清屏按 `devicePixelRatio` 放大，线条不再发虚
+- ⏱️ 分析接口超时放宽到 45 秒（一页 5000 条、单次响应约 1.7 MB）
 
 ### v1.0.0 · 2026-11-29
 
