@@ -7,7 +7,7 @@
 [![uni-app x](https://img.shields.io/badge/uni--app%20x-vapor%20mode-2B7FFF?style=flat-square)](https://doc.dcloud.net.cn/uni-app-x/)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#)
 [![HBuilderX](https://img.shields.io/badge/HBuilderX-5.34-4B8BF5?style=flat-square)](https://www.dcloud.io/hbuilderx.html)
-[![Version](https://img.shields.io/badge/version-1.0.2-informational?style=flat-square)](#更新日志)
+[![Version](https://img.shields.io/badge/version-1.0.3-informational?style=flat-square)](#更新日志)
 [![APK](https://img.shields.io/badge/APK-74.77%20MB-orange?style=flat-square)](#构建与打包)
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
@@ -32,6 +32,7 @@
 | :--- | :--- |
 | 🔐 登录 | 账号 / 手机号双 Tab 登录，自动保存 token，401 自动回登录页 |
 | 🏠 首页 | 轮播图、六宫格入口、热点楷模新闻流、下拉刷新 + 加载更多 |
+| 🔄 滚动 / 下拉刷新 | **13 个页面全部原生滚动**；除登录页外 **12 个页面下拉即刷新**，数据回来才收动画 |
 | 🎖️ 英雄故事 | 卡片列表 → 详情页（正文 + 评论分页） |
 | 🏅 楷模列表 | 图左文右的新闻行，支持分页 |
 | 🤝 公益活动 | 活动列表 → 详情 → 一键报名，报名状态回显 |
@@ -48,7 +49,7 @@
 | 框架 | uni-app x（蒸汽模式，`vapor-render-target: bytecode`） |
 | 语言 | uvue + UTS（TypeScript 语法） |
 | 构建 | HBuilderX 5.34 编译器 / Gradle 9.2.1 + AGP 9.0.1（离线打包） |
-| 图表 | 原生 `canvas` + `uni.createCanvasContext`（零第三方依赖） |
+| 图表 | 原生 `canvas` + `uni.createCanvasContextAsync`（零第三方依赖） |
 | 网络 | `uni.request` 封装：统一拼地址、带 token、401 拦截、统一抛错 |
 
 ## 📂 目录结构
@@ -137,12 +138,78 @@ export const API_BASE : string = _restore()
 > 另外后端目前只有 HTTP，项目根目录的 `AndroidManifest.xml` 里开了
 > `android:usesCleartextTraffic="true"`；**升级到 HTTPS 后请删掉这一行**。
 
+## 🔁 页面滚动与下拉刷新
+
+### 滚动：真正的坑在根节点那句 `flex: 1`
+
+蒸汽模式下 App 页面**默认就能滚**（[官方说明](https://doc.dcloud.net.cn/uni-app-x/page.html#disablescroll)），
+前提是「滚动区的内容比屏幕高」。项目里每个页面根节点都叫 `.page`，原来写的是：
+
+```css
+.page { flex: 1; }
+```
+
+`flex: 1` 等于 `flex-grow:1; flex-shrink:1; flex-basis:0%`，页面高度会被**钉成屏幕高**，
+里面的内容再长也撑不出滚动区 → 页面滑不动。官方文档里正好点了这个坑：
+
+> 只有滚动区的子内容高度大于滚动容器，才能发生滚动。写如下代码，页面实际上无法滚动，
+> 因为这个 view 占据所有剩余空间，导致滚动区内容的高度永远无法超过滚动容器的高度。
+> `<view style="flex:1"></view>`
+
+所以全部页面统一改成：
+
+```css
+.page {
+  flex-grow: 1;    /* 内容不足一屏时撑满，背景不会缺一块 */
+  flex-shrink: 0;  /* 内容超过一屏时不许被压回去 */
+}
+```
+
+`flex-basis` 保持默认的 `auto`，高度就跟着内容走：**内容高 → 页面能滚；内容矮 → 铺满屏幕**。
+
+> 数据分析页是特例：三块 canvas 会吃掉滑动手势，所以画布上面还盖了一层透明挡板
+> `.chart-cover`（见 v1.0.2 的更新日志）。
+
+### 下拉刷新：开关 + 处理函数，两步缺一不可
+
+第一步，`pages.json` 里给页面开开关（少了这句，`onPullDownRefresh` 永远不会触发）：
+
+```json
+{
+  "path": "pages/model/model",
+  "style": { "navigationBarTitleText": "楷模列表", "enablePullDownRefresh": true }
+}
+```
+
+第二步，页面里写处理函数，**等数据真的回来再收动画**（不要用 `setTimeout` 假装好了）：
+
+```ts
+onPullDownRefresh(() : void => {
+  load(true).then(() : void => {
+    uni.stopPullDownRefresh()
+  }).catch((e : Error) : void => {
+    uni.stopPullDownRefresh()   // 出错也要收，不然转圈转到底
+  })
+})
+```
+
+| 页面 | 下拉刷新做什么 |
+| :--- | :--- |
+| 首页 / 公益 / 心得 | 重新拉第一页（心得按当前 Tab 刷） |
+| 楷模 / 英雄故事 / 身边英雄 / 物资捐赠 | 重新拉第一页 |
+| 英雄详情 / 活动详情 | 重拉详情 + 评论 / 报名状态 |
+| 个人中心 | 重拉用户资料（头像不动） |
+| 数据分析 | 三路数据同时重拉，最后一路回来才收动画；画布没建好会补建 |
+| AI 助手 | 只重读「设置」，**不清空对话**（要清空点右上角「清空」） |
+| 登录页 | 不开下拉（没有可刷的数据），但内容超一屏时也能滚，弹键盘后登录按钮够得着 |
+
 ## ✅ 已做的校验
 
 | 检查项 | 方法 | 结果 |
 | :--- | :--- | :--- |
 | 13 个页面编译 | `cli publish app --type appResource` | 通过，0 error / 0 warning |
-| 安装包信息 | `aapt2 dump badging` | `com.deep.shuzishenghuo` / 1.0.0 / arm64-v8a |
+| 安装包信息 | `aapt2 dump badging` | `com.deep.shuzishenghuo` / 1.0.3 / arm64-v8a |
+| 下拉刷新配置 | 解包读 `assets/.../app-config.js` | 12 个页面 `enablePullDownRefresh: true` |
 | 明文放行 | `aapt2 dump xmltree` | `usesCleartextTraffic = true` |
 | 签名 | `apksigner verify --print-certs` | 与自建 keystore 一致 |
 | 地址泄露 | APK 二进制全文搜索 | `114.66.9.70` / `prod-api` 均 0 次 |
@@ -158,15 +225,26 @@ export const API_BASE : string = _restore()
 
 ## 🗓️ 更新日志
 
+### v1.0.3 · 2026-11-30
+
+- 🐞 修复**其余页面滑不动**：根节点 `.page` 的 `flex: 1` 把页面高度钉成屏幕高，
+  内容撑不出滚动区 → 全部改成 `flex-grow: 1; flex-shrink: 0;`（分析页同步统一）
+- ✨ 12 个页面支持**下拉刷新**：首页 / 公益 / 心得 / 楷模 / 英雄 / 身边英雄 / 捐赠 /
+  两个详情页 / 个人中心 / 数据分析 / AI 助手
+- ⏱️ 下拉动画改成**数据回来才收**：`load(...).then(stopPullDownRefresh)`，不再用 `setTimeout` 假装
+- 🎨 登录页同样去掉 `flex: 1`：小屏或弹出键盘时内容超一屏也能滚，登录按钮够得着
+
 ### v1.0.2 · 2026-11-30
 
-- 🐞 修复数据分析页**滑不动**：安卓 canvas 会吃掉滑动手势，页面几乎全被画布盖住 → 每块画布上盖一层透明挡板抬手势；同时去掉 `.page` 的 `flex: 1`（会把页面高度钉成屏幕高）
-- 🐞 修复第三张饼图「看不到」：它本来要滚下去才看得到
-- 🛡️ 量宽拿到 0 自动重试 3 次；画布上下文拿不到时隔 700ms 再来一轮（最多 2 次）
+- 🐞 修复数据分析页**滑不动**：安卓的 canvas 会吃掉滑动手势，页面几乎全被画布盖住 →
+  在每块画布上盖一层透明挡板（`.chart-cover`），手势回到页面；同时去掉 `.page` 的 `flex: 1`（它会把页面高度钉成屏幕高）
+- 🐞 修复第三张饼图「看不到」：它本来是滚下去才看得到的，滚不动就永远看不见
+- 🛡️ 量宽拿到 0 时自动重试 3 次；画布上下文拿不到时隔 700ms 重来一轮（最多 2 次）
 
 ### v1.0.1 · 2026-11-30
 
-- 🐞 修复数据分析三张图**画不出来**：uni-app x 已废弃 `uni.createCanvasContext` 那套旧 API，改用 `uni.createCanvasContextAsync` + W3C `CanvasRenderingContext2D`（详见 `packaging/README.md` 第七节）
+- 🐞 修复数据分析三张图**画不出来**：uni-app x 已废弃 `uni.createCanvasContext` 那套旧 API，
+  改用 `uni.createCanvasContextAsync` + W3C `CanvasRenderingContext2D`（详见 `packaging/README.md` 第七节）
 - 🐞 修复统计数字错：三个分析接口必须真翻页（原来 `pageNum` 写死 1，同一页被算两遍）
 - 🐞 修复性别统计恒为 0：后端 `commentUserSex` 是**数字** `0/1`，改成 `getNumber` 读取
 - 🎨 画布宽高改为先量容器再写像素宽，高清屏按 `devicePixelRatio` 放大，线条不再发虚
