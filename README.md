@@ -7,7 +7,7 @@
 [![uni-app x](https://img.shields.io/badge/uni--app%20x-vapor%20mode-2B7FFF?style=flat-square)](https://doc.dcloud.net.cn/uni-app-x/)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#)
 [![HBuilderX](https://img.shields.io/badge/HBuilderX-5.34-4B8BF5?style=flat-square)](https://www.dcloud.io/hbuilderx.html)
-[![Version](https://img.shields.io/badge/version-1.0.4-informational?style=flat-square)](#更新日志)
+[![Version](https://img.shields.io/badge/version-1.0.5-informational?style=flat-square)](#更新日志)
 [![APK](https://img.shields.io/badge/APK-74.77%20MB-orange?style=flat-square)](#构建与打包)
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
@@ -39,7 +39,7 @@
 | ✨ 滑到底加载 | 8 个列表页 `onReachBottom` **自动加载下一页**，不用再点「加载更多」 |
 | ✍️ 学习心得 | 「学习感言 / 学习历史」双 Tab，发布、删除、给历史加笔记（增删改）；笔记按 noteId 倒序，新笔记自动跳到最上面 |
 | 📊 数据分析 | canvas 手绘：评论分性别柱状图、阅读趋势折线图、书籍类型占比饼图 |
-| 🐳 AI 助手 | 气泡对话；未填 Key 时走「本地数据模式」，用后端真实数据回答；系统提示词要求**如实回答、查不到就说查不到、不得编数据**；右上角「重新开始」清空对话 |
+| 🐳 AI 助手 | **流式输出**（打字机效果）+ **12 个工具调用**（查公益、查评论、查学习记录…）；支持 Qwen / DeepSeek / GLM / ChatGPT；没填 Key 走本地数据模式，照样查真数据；右上角「重新开始」清空对话 |
 | 👤 个人中心 | 头像（相册 / 9 个内置 / 恢复默认）、资料、入口、退出登录 |
 | 💝 物资捐赠 | 捐赠记录卡片列表 |
 
@@ -65,7 +65,8 @@
 ├─ common/
 │  ├─ env.uts               ★ 接口地址（异或存储，运行时还原）
 │  ├─ request.uts           网络层：拼地址 / 带 token / 401 回登录
-│  └─ api.uts               接口清单，一个接口一个函数
+│  ├─ api.uts               接口清单，一个接口一个函数
+│  └─ ai.uts                AI 引擎：流式 + 12 个工具调用 + 本地兜底
 ├─ pages/                   13 个 .uvue 页面
 ├─ static/                  原工程 logo 与 tabbar 图标
 ├─ packaging/               离线打包改过的 gradle 配置 + 复现步骤
@@ -204,6 +205,78 @@ onPullDownRefresh(() : void => {
 | AI 助手 | 只重读「设置」，**不清空对话**（要清空点右上角「清空」） |
 | 登录页 | 不开下拉（没有可刷的数据），但内容超一屏时也能滚，弹键盘后登录按钮够得着 |
 
+## 🐳 AI 助手：流式输出 + 工具调用
+
+整个引擎在 `common/ai.uts`，能力照搬老工程 `utils/ai.js`；页面只剩对话和设置，保持简洁。
+
+### 两种模式
+
+| 模式 | 什么时候 | 怎么答 |
+| :--- | :--- | :--- |
+| 大模型模式 | 设置里填了 API Key | 按 OpenAI 协议直连。Qwen / DeepSeek / GLM / ChatGPT 换 `baseUrl` + `model` 就行，设置里点了名字自动填 |
+| 本地数据模式 | 没填 Key，或模型连不上 | 关键词命中后**直接调本项目后端接口**，用真数据拼回答；查不到就直说查不到 |
+
+### 两段式对话（function calling）
+
+1. **第一段**带 `tools`（12 个）发出去。模型觉得要数据，就回一堆 `tool_calls`；
+2. App 按工具名**真去调后端**，结果以 `role: "tool"` + `tool_call_id` 回传给模型；
+3. 最多来回 3 轮（防止模型一直「再查一次」烧 token），然后**第二段**不带工具、`stream: true` 流式出最终答案。
+
+界面上能看到一排小标签：`● 查询公益活动`（橙点=调用中，绿点=完成）——这是「它真的查了」的凭证。
+
+| 工具名 | 干什么 | 打的后端接口 |
+| :--- | :--- | :--- |
+| `get_banner_list` | 首页轮播标题 | `/api/building/banner/list` |
+| `search_model_news` | 楷模新闻（可按关键词筛） | `/api/model/list`（拉 50 条自己筛） |
+| `search_hero_story` | 英雄故事 | `/api/hero/list` |
+| `get_activity_list` | 公益活动列表 | `/api/activity/list` |
+| `get_my_applications` | 我报了哪些活动 | `/api/activity/apply/list` |
+| `get_study_summary` | 学习记录 + 笔记数 | `/api/history/list` |
+| `get_comment_stats` | 2022 评论分月/分性别统计 | `/api/data/comment/list`（全量翻页） |
+| `get_reading_stats` | 2022 阅读分月 + 书籍类型占比 | `/api/read/book/list`、`/api/read/book/list/type` |
+| `get_donation_list` | 物资捐赠记录 | `/api/donation/list` |
+| `get_user_profile` | 我的昵称/账号/余额 | `/api/common/user/getInfo` |
+| `get_app_help` | 这个 App 有哪些功能、点哪里 | 本地常量表 |
+| `get_around_hero` | 身边英雄 | `/api/around/list` |
+
+### 流式是怎么做的
+
+uni-app x 的 `uni.request` 支持 `enableChunked`，`RequestTask.onChunkReceived` 会一块块丢 `ArrayBuffer` 过来：
+
+```ts
+const task = uni.request({
+  url: chatUrl, method: 'POST', data: payload,
+  enableChunked: true, responseType: 'arraybuffer', timeout: 60000,
+  success: (res) => { /* 整包回来时的兜底 */ },
+  fail: (err) => { /* 退到非流式再试一次 */ }
+})
+task.onChunkReceived((res) => {
+  feed(decodeUtf8(new Uint8Array(res.data)))
+})
+```
+
+两件事必须自己做，不能指望库：
+
+- **中文会被切成两半**：一个汉字 3 字节，网络分包不管字符边界 → 自己写 UTF-8 状态机，
+  末尾不完整的字节留到下一块再拼（`utf8Pending`）；
+- **SSE 事件也会被切开**：留一个字符串 buffer，按空行（`\n\n`，也认 `\r\n\r\n`）切事件，
+  半截 JSON 直接跳过——这是正常现象，不是错误。
+
+再加三层兜底：① 有的代理不看 `chunked`，`success` 里整包回来时把整包当 SSE / 普通 JSON 再解一遍；
+② 流式请求直接失败，就退回一次非流式请求；③ 模型整个连不上，退到本地数据模式，并在回答前面说明原因。
+
+### system prompt
+
+```
+你是「数字生活」App 内置的智能助手，名字叫小鲸。
+回答要求：
+1. 用简体中文，大白话，别端着，别用 markdown 标题；
+2. 能简短就简短，一般不超过 150 字，除非用户要求详细；
+3. 需要真实数据时，先调用工具查接口，再根据返回结果回答，不要编造数字；
+4. 必须如实回答：查不到就老老实实说「这个我查不到」，不得数据造假，不许把猜测说成事实；
+5. 用户问「怎么用某个功能」时，告诉他点哪里。
+```
+
 ## ✅ 已做的校验
 
 | 检查项 | 方法 | 结果 |
@@ -225,6 +298,17 @@ onPullDownRefresh(() : void => {
 5. **精简版未做真机回归**：体积裁剪后结构核对通过，但本机无 arm64 设备验证运行。如出现白屏/闪退，多为某个 `uni-*` 模块被裁掉，按 `packaging/README.md` 加回即可。
 
 ## 🗓️ 更新日志
+
+### v1.0.5 · 2026-11-30
+
+- 🐳 **AI 助手补齐流式输出**：`uni.request` 开 `enableChunked`，`onChunkReceived` 里自己解 SSE，
+  界面上是打字机效果 + 闪烁光标；中文跨包被切、事件被切、代理不 chunked 三种情况都做了处理
+- 🛠️ **12 个工具调用（function calling）**：照着老工程 `utils/ai.js` 搬的，模型要数据时真去调后端，
+  界面上冒小标签（橙点调用中 / 绿点完成），结果以 `role: "tool"` 回传；最多 3 轮，防止一直查
+- 🔌 **四种服务一键填**：DeepSeek / 通义千问 / 智谱 GLM / ChatGPT，设置里点名字自动填 `baseUrl` + `model`
+- 🧠 本地模式扩成 10 条真实数据问答（公益、评论、阅读、楷模、英雄、身边英雄、捐赠、学习、我的资料、功能说明）
+- 🛡️ 三层兜底：整包非流式 → 流式失败退回非流式 → 模型连不上退回本地数据模式
+- 🐞 流式滚动做了 150ms 节流，输出长回答时界面不抖
 
 ### v1.0.4 · 2026-11-30
 
