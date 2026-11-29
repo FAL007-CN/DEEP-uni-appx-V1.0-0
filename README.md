@@ -7,7 +7,7 @@
 [![uni-app x](https://img.shields.io/badge/uni--app%20x-vapor%20mode-2B7FFF?style=flat-square)](https://doc.dcloud.net.cn/uni-app-x/)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#)
 [![HBuilderX](https://img.shields.io/badge/HBuilderX-5.34-4B8BF5?style=flat-square)](https://www.dcloud.io/hbuilderx.html)
-[![Version](https://img.shields.io/badge/version-1.0.1-informational?style=flat-square)](#更新日志)
+[![Version](https://img.shields.io/badge/version-1.0.2-informational?style=flat-square)](#更新日志)
 [![APK](https://img.shields.io/badge/APK-74.77%20MB-orange?style=flat-square)](#构建与打包)
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
@@ -157,6 +157,12 @@ export const API_BASE : string = _restore()
 5. **精简版未做真机回归**：体积裁剪后结构核对通过，但本机无 arm64 设备验证运行。如出现白屏/闪退，多为某个 `uni-*` 模块被裁掉，按 `packaging/README.md` 加回即可。
 
 ## 🗓️ 更新日志
+
+### v1.0.2 · 2026-11-30
+
+- 🐞 修复数据分析页**滑不动**：安卓 canvas 会吃掉滑动手势，页面几乎全被画布盖住 → 每块画布上盖一层透明挡板抬手势；同时去掉 `.page` 的 `flex: 1`（会把页面高度钉成屏幕高）
+- 🐞 修复第三张饼图「看不到」：它本来要滚下去才看得到
+- 🛡️ 量宽拿到 0 自动重试 3 次；画布上下文拿不到时隔 700ms 再来一轮（最多 2 次）
 
 ### v1.0.1 · 2026-11-30
 
