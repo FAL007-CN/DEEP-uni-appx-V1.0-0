@@ -7,7 +7,7 @@
 [![uni-app x](https://img.shields.io/badge/uni--app%20x-vapor%20mode-2B7FFF?style=flat-square)](https://doc.dcloud.net.cn/uni-app-x/)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#)
 [![HBuilderX](https://img.shields.io/badge/HBuilderX-5.34-4B8BF5?style=flat-square)](https://www.dcloud.io/hbuilderx.html)
-[![Version](https://img.shields.io/badge/version-1.0.3-informational?style=flat-square)](#更新日志)
+[![Version](https://img.shields.io/badge/version-1.0.4-informational?style=flat-square)](#更新日志)
 [![APK](https://img.shields.io/badge/APK-74.77%20MB-orange?style=flat-square)](#构建与打包)
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
@@ -35,10 +35,11 @@
 | 🔄 滚动 / 下拉刷新 | **13 个页面全部原生滚动**；除登录页外 **12 个页面下拉即刷新**，数据回来才收动画 |
 | 🎖️ 英雄故事 | 卡片列表 → 详情页（正文 + 评论分页） |
 | 🏅 楷模列表 | 图左文右的新闻行，支持分页 |
-| 🤝 公益活动 | 活动列表 → 详情 → 一键报名，报名状态回显 |
-| ✍️ 学习心得 | 「学习感言 / 学习历史」双 Tab，发布、删除、给历史加笔记（增删改） |
+| 🤝 公益活动 | 活动列表 → **详情页**（确认框报名）→ 报名成功后人数 +1、显示报名时间；退回列表人数同步刷新 |
+| ✨ 滑到底加载 | 8 个列表页 `onReachBottom` **自动加载下一页**，不用再点「加载更多」 |
+| ✍️ 学习心得 | 「学习感言 / 学习历史」双 Tab，发布、删除、给历史加笔记（增删改）；笔记按 noteId 倒序，新笔记自动跳到最上面 |
 | 📊 数据分析 | canvas 手绘：评论分性别柱状图、阅读趋势折线图、书籍类型占比饼图 |
-| 🐳 AI 助手 | 气泡对话；未填 Key 时走「本地数据模式」，填了直连 OpenAI 兼容接口 |
+| 🐳 AI 助手 | 气泡对话；未填 Key 时走「本地数据模式」，用后端真实数据回答；系统提示词要求**如实回答、查不到就说查不到、不得编数据**；右上角「重新开始」清空对话 |
 | 👤 个人中心 | 头像（相册 / 9 个内置 / 恢复默认）、资料、入口、退出登录 |
 | 💝 物资捐赠 | 捐赠记录卡片列表 |
 
@@ -208,7 +209,7 @@ onPullDownRefresh(() : void => {
 | 检查项 | 方法 | 结果 |
 | :--- | :--- | :--- |
 | 13 个页面编译 | `cli publish app --type appResource` | 通过，0 error / 0 warning |
-| 安装包信息 | `aapt2 dump badging` | `com.deep.shuzishenghuo` / 1.0.3 / arm64-v8a |
+| 安装包信息 | `aapt2 dump badging` | `com.deep.shuzishenghuo` / 1.0.4 / arm64-v8a |
 | 下拉刷新配置 | 解包读 `assets/.../app-config.js` | 12 个页面 `enablePullDownRefresh: true` |
 | 明文放行 | `aapt2 dump xmltree` | `usesCleartextTraffic = true` |
 | 签名 | `apksigner verify --print-certs` | 与自建 keystore 一致 |
@@ -224,6 +225,19 @@ onPullDownRefresh(() : void => {
 5. **精简版未做真机回归**：体积裁剪后结构核对通过，但本机无 arm64 设备验证运行。如出现白屏/闪退，多为某个 `uni-*` 模块被裁掉，按 `packaging/README.md` 加回即可。
 
 ## 🗓️ 更新日志
+
+### v1.0.4 · 2026-11-30
+
+- ✨ **公益活动详情**按原工程补齐：报名前弹确认框、报名成功后**重拉详情（人数 +1）**和报名状态、
+  状态栏显示**报名时间**、正文保留换行（`white-space: pre-wrap`）；退回列表页 `onShow` 同步刷新人数
+- ✨ **列表滑到底自动加载**：首页 / 公益 / 心得（双 Tab）/ 楷模 / 英雄 / 身边英雄 / 捐赠 / 英雄详情评论，
+  共 8 处改成 `onReachBottom`；底部那行改成状态提示（加载中 / 上拉加载更多 / 没有更多了），原来的点按仍然可用
+- 🐞 自动加载的连带问题：`onReachBottom` 会连着触发，正在加载时再翻页会**跳页** →
+  `loadMore()` 里先判 `loading` 再 `pageNum + 1`
+- ✍️ 学习历史按原工程**按笔记时间倒序**：有笔记的排前面（noteId 大的靠前），其余按发布时间倒序，新加的笔记直接跳到最上面
+- 🐳 AI 助手：右上角「清空」改为**「重新开始」**（带确认框）；系统提示词加上
+  「必须如实回答，查不到就老老实实说，不得编造数据」；本地模式新增两条真实数据回答（公益活动场次、我的学习记录条数）
+- 👤 个人中心：头像支持**点开放大**、没选照片时用**服务器头像**兜底；相册选图读成 base64 存本机，重启不丢
 
 ### v1.0.3 · 2026-11-30
 
