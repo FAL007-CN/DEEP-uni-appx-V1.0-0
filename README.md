@@ -25,7 +25,7 @@
 | 版本 | 1.0.0（versionCode 100） |
 | minSdk / targetSdk | 23 / 36 |
 | ABI | arm64-v8a |
-| 安装包 | `DEEP数字生活-x-v1.0.0.apk`（20.02 MB） |
+| 安装包 | `DEEP数字生活-x-v1.0.0.apk`（74.77 MB，本机离线打包精简版） |
 
 ## 3. 目录结构
 
@@ -40,6 +40,7 @@ DEEP-uniapp x - v1.0.0/
 │  ├─ request.uts        网络层：拼地址 / 带 token / 401 回登录
 │  └─ api.uts            接口清单（含手机号登录、笔记增删改）
 ├─ pages/                13 个 .uvue（结构与原版一一对应）
+├─ packaging/           离线打包改过的 gradle 配置 + 说明
 ├─ static/               原工程的 logo 与 tabbar 图标
 └─ DEEP数字生活-x-v1.0.0.apk
 ```
@@ -147,3 +148,15 @@ cli.exe pack --project "<工程目录>" --platform android ^
   `:app:assembleRelease` 通过（517 个任务）。产物 `app-release.apk` 165.6 MB——
   体积大是因为 SDK 的 demo 工程把所有模块（广告 / 地图 / 推送 / 支付 / 人脸）都编了进去。
 - **仓库不再包含签名证书**：`.gitignore` 挡住 `signing/`、`*.keystore`、`*.jks`；压缩包内也没有 APK（165 MB 超出 GitHub 单文件 100 MB 限制）。
+
+### 2026-11-29 · 离线包瘦身 165.6 → 74.77 MB
+
+- **删掉 demo 模块**：`settings.gradle` 只留 `:app`、`:uniappx`，去掉 14 个示例模块。
+- **删掉用不上的三方 SDK**：广告全家桶（穿山甲/优量汇/快手/Baidu/倍孜/章鱼/advista/Funlink/ms/wind/wm/YmDcloud/uniad）、
+  阿里人脸与 APSecurity、直播推流、条码、相机、腾讯与高德地图、个推、支付、分享、websocket、MLKit、七牛播放器、leakcanary。
+- **两个坑**：`uni-network-cronet-gms` 与 `uni-network-cronet` 类冲突要 exclude；
+  `richtext-release.aar` 不能删——`libskia.so` / `libskunicode_icu.so` 文本渲染引擎在它里面。
+- **一次事故**：删依赖时把 `implementation project(':uniappx')` 也删了，导致 APK 里没有 `app-service.js`、
+  也没有 skia，装上必白屏；补回后才正常。
+- 体积构成变化：`lib/` 118 MB → 约 60 MB，`classes*.dex` 63 MB → 约 20 MB。
+- 改动后的三个 gradle 文件放在 `packaging/`，附复现步骤与坑位记录。
