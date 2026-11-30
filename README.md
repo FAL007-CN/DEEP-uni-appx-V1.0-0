@@ -7,7 +7,7 @@
 [![uni-app x](https://img.shields.io/badge/uni--app%20x-vapor%20mode-2B7FFF?style=flat-square)](https://doc.dcloud.net.cn/uni-app-x/)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#)
 [![HBuilderX](https://img.shields.io/badge/HBuilderX-5.34-4B8BF5?style=flat-square)](https://www.dcloud.io/hbuilderx.html)
-[![Version](https://img.shields.io/badge/version-1.0.7-informational?style=flat-square)](#更新日志)
+[![Version](https://img.shields.io/badge/version-1.0.8-informational?style=flat-square)](#更新日志)
 [![APK](https://img.shields.io/badge/APK-74.80%20MB-orange?style=flat-square)](#构建与打包)
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
@@ -282,8 +282,9 @@ task.onChunkReceived((res) => {
 | 检查项 | 方法 | 结果 |
 | :--- | :--- | :--- |
 | 13 个页面编译 | `cli publish app --type appResource` | 通过，0 error / 0 warning |
-| 安装包信息 | `aapt2 dump badging` | `com.deep.shuzishenghuo` / 1.0.7 / arm64-v8a |
+| 安装包信息 | `aapt2 dump badging` | `com.deep.shuzishenghuo` / 1.0.8 / arm64-v8a |
 | 用户信息取值 | 后端直连 + 模拟器实跑 | `/api/common/user/getInfo` 的 `data.userId = 1`；个人中心显示真实昵称/手机/余额，学习历史 24 条 |
+| AI 输入框字号 | 模拟器截图量字形墨高 | 34rpx；占位文字字形高 34px → 45px（+32%），发送按钮/设置面板同步放大 |
 | 下拉刷新配置 | 解包读 `assets/.../app-config.js` | 12 个页面 `enablePullDownRefresh: true` |
 | 明文放行 | `aapt2 dump xmltree` | `usesCleartextTraffic = true` |
 | 签名 | `apksigner verify --print-certs` | 与自建 keystore 一致 |
@@ -299,6 +300,18 @@ task.onChunkReceived((res) => {
 5. **精简版未做真机回归**：体积裁剪后结构核对通过，但本机无 arm64 设备验证运行。如出现白屏/闪退，多为某个 `uni-*` 模块被裁掉，按 `packaging/README.md` 加回即可。
 
 ## 🗓️ 更新日志
+
+### v1.0.8 · 2026-11-30
+
+- 🐞 **修「AI 助手输入框文字太小」**：聊天输入框原来是 `font-size: 27rpx`（1080×2424 屏上约 15sp），
+  占位文字又是浅灰，客户一眼就觉得像蚂蚁字。改成 **34rpx（约 19sp）**，高度 76 → 84rpx、行高 1.4、
+  文字色固定 `#16181C`；「发送」按钮同步 27 → 30rpx、高度对齐 84rpx，位置和布局一点没动
+- 🐞 **占位文字一起放大**：`placeholder-class` 换成专用的 `.ph-ai`（34rpx），再补一条
+  `placeholder-style="font-size:34rpx;color:#B4B9C2"` 兜底——未输入时看到的那行提示不再是全页最小字号
+- 🐞 **设置面板三个输入框一并放大**：全局 `.dl-input` 是 28rpx，这里单独加 `.ai-field` 提到 32rpx
+  （接口地址 / 模型名 / API Key 都得一个字一个字核对，小字最容易抄错）
+- ✅ 量过再交付：截图里「问点什么…」的字形墨高 34px → 45px（+32%），输入 `hello whale` 点发送，
+  模型回「本地数据模式」答案，logcat 无 JS 报错
 
 ### v1.0.7 · 2026-11-30
 
