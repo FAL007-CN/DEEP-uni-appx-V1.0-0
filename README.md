@@ -7,7 +7,7 @@
 [![uni-app x](https://img.shields.io/badge/uni--app%20x-vapor%20mode-2B7FFF?style=flat-square)](https://doc.dcloud.net.cn/uni-app-x/)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#)
 [![HBuilderX](https://img.shields.io/badge/HBuilderX-5.34-4B8BF5?style=flat-square)](https://www.dcloud.io/hbuilderx.html)
-[![Version](https://img.shields.io/badge/version-1.0.6-informational?style=flat-square)](#更新日志)
+[![Version](https://img.shields.io/badge/version-1.0.7-informational?style=flat-square)](#更新日志)
 [![APK](https://img.shields.io/badge/APK-74.80%20MB-orange?style=flat-square)](#构建与打包)
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
@@ -282,7 +282,8 @@ task.onChunkReceived((res) => {
 | 检查项 | 方法 | 结果 |
 | :--- | :--- | :--- |
 | 13 个页面编译 | `cli publish app --type appResource` | 通过，0 error / 0 warning |
-| 安装包信息 | `aapt2 dump badging` | `com.deep.shuzishenghuo` / 1.0.6 / arm64-v8a |
+| 安装包信息 | `aapt2 dump badging` | `com.deep.shuzishenghuo` / 1.0.7 / arm64-v8a |
+| 用户信息取值 | 后端直连 + 模拟器实跑 | `/api/common/user/getInfo` 的 `data.userId = 1`；个人中心显示真实昵称/手机/余额，学习历史 24 条 |
 | 下拉刷新配置 | 解包读 `assets/.../app-config.js` | 12 个页面 `enablePullDownRefresh: true` |
 | 明文放行 | `aapt2 dump xmltree` | `usesCleartextTraffic = true` |
 | 签名 | `apksigner verify --print-certs` | 与自建 keystore 一致 |
@@ -298,6 +299,21 @@ task.onChunkReceived((res) => {
 5. **精简版未做真机回归**：体积裁剪后结构核对通过，但本机无 arm64 设备验证运行。如出现白屏/闪退，多为某个 `uni-*` 模块被裁掉，按 `packaging/README.md` 加回即可。
 
 ## 🗓️ 更新日志
+
+### v1.0.7 · 2026-11-30
+
+- 🐞 **修「学习历史」永远显示「暂无学习历史」**：`/api/common/user/getInfo` 返回的是
+  `{ code, msg, data: { userId, nickName, … } }`，用户对象在 `data` 里，代码却一直读 `body.getJSON('user')`
+  → 拿到 `null`、`userId` 停在 0，历史接口按 `userId=0` 查永远 0 条。
+  现在统一走 `request.uts` 的 `currentUser()` / `currentUserId()`（`data` 优先、`user` 兜底，并缓存 userId）
+  实测：同一账号历史从 0 条变成 **24 条**，笔记（标题/内容/编辑/删除）全部正常显示
+- 🐞 **连带修「个人中心」全项「未填写」**：昵称、性别、手机、邮箱、证件号、余额（700）、头像都取不到；
+  登录后写入本地的昵称/头像也是空。同一处键名错误，这次一并对齐
+- 🐞 **AI 助手的 `get_user_profile` 工具**：同样读 `user` 键，永远返回「没拿到用户信息」，改走 `currentUser()`
+- 🛡️ **公益活动页不再「白一下」**：旧逻辑先 `list = []` 再发请求，一旦请求失败就只剩空白 +「暂无活动」；
+  改成「请求成功才换数据」，失败时保留旧内容，并在空态给出具体原因 + 「点这里重试」按钮
+- 🛡️ 三个列表（公益 / 感言 / 历史）的翻页改成「请求成功后才前进页码」，避免失败一次跳掉一页
+- ✅ 模拟器实跑：公益活动列表 21 条、详情页报名人数 1206、学习历史 24 条、个人中心资料齐全，logcat 无 JS 报错
 
 ### v1.0.6 · 2026-11-30
 
