@@ -7,8 +7,8 @@
 [![uni-app x](https://img.shields.io/badge/uni--app%20x-vapor%20mode-2B7FFF?style=flat-square)](https://doc.dcloud.net.cn/uni-app-x/)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#)
 [![HBuilderX](https://img.shields.io/badge/HBuilderX-5.34-4B8BF5?style=flat-square)](https://www.dcloud.io/hbuilderx.html)
-[![Version](https://img.shields.io/badge/version-1.0.5-informational?style=flat-square)](#更新日志)
-[![APK](https://img.shields.io/badge/APK-74.77%20MB-orange?style=flat-square)](#构建与打包)
+[![Version](https://img.shields.io/badge/version-1.0.6-informational?style=flat-square)](#更新日志)
+[![APK](https://img.shields.io/badge/APK-74.80%20MB-orange?style=flat-square)](#构建与打包)
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
 </div>
@@ -282,7 +282,7 @@ task.onChunkReceived((res) => {
 | 检查项 | 方法 | 结果 |
 | :--- | :--- | :--- |
 | 13 个页面编译 | `cli publish app --type appResource` | 通过，0 error / 0 warning |
-| 安装包信息 | `aapt2 dump badging` | `com.deep.shuzishenghuo` / 1.0.4 / arm64-v8a |
+| 安装包信息 | `aapt2 dump badging` | `com.deep.shuzishenghuo` / 1.0.6 / arm64-v8a |
 | 下拉刷新配置 | 解包读 `assets/.../app-config.js` | 12 个页面 `enablePullDownRefresh: true` |
 | 明文放行 | `aapt2 dump xmltree` | `usesCleartextTraffic = true` |
 | 签名 | `apksigner verify --print-certs` | 与自建 keystore 一致 |
@@ -298,6 +298,19 @@ task.onChunkReceived((res) => {
 5. **精简版未做真机回归**：体积裁剪后结构核对通过，但本机无 arm64 设备验证运行。如出现白屏/闪退，多为某个 `uni-*` 模块被裁掉，按 `packaging/README.md` 加回即可。
 
 ## 🗓️ 更新日志
+
+### v1.0.6 · 2026-11-30
+
+- 🐞 **修「公益活动详情」打不开**（真机上显示「查询失败」或整页空白）：蒸汽模式里 `onLoad` 拿到的
+  `options` 不是 `UTSJSONObject`，`options.getString('id')` 直接抛 `TypeError`，页面第一行就死了 →
+  改成列表页跳转前把 id 存进 `common/route.uts` 的中转变量，详情页 `onLoad` 直接取（`options` 只留兜底）
+- 🐞 **点卡片取到的 id 变成 0**：模板事件里读列表项的 `a.id`，拿到的是渲染层代理的默认值 0，
+  改成传数组下标、在函数里读 `list.value[i].id`
+- 🛡️ 详情页三层兜底：id 拿不到给明确提示（不再白屏）、详情接口报错时用列表接口兜底渲染、
+  id 无效时报名按钮不提交（不再往后台塞 `activityId=0` 的脏报名）
+- 🔍 **英雄故事详情**同款坑一起修好（标题、正文、评论、点击量都能出来）
+- ✅ 这次在 Android 16 / x86_64 模拟器上真跑过：公益列表 → 详情 → 下拉刷新、英雄列表 → 详情 → 评论，
+  logcat 里没有 `JSConsole` 报错
 
 ### v1.0.5 · 2026-11-30
 
