@@ -7,7 +7,7 @@
 [![uni-app x](https://img.shields.io/badge/uni--app%20x-vapor%20mode-2B7FFF?style=flat-square)](https://doc.dcloud.net.cn/uni-app-x/)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#)
 [![HBuilderX](https://img.shields.io/badge/HBuilderX-5.34-4B8BF5?style=flat-square)](https://www.dcloud.io/hbuilderx.html)
-[![Version](https://img.shields.io/badge/version-1.0.8-informational?style=flat-square)](#更新日志)
+[![Version](https://img.shields.io/badge/version-1.0.9-informational?style=flat-square)](#更新日志)
 [![APK](https://img.shields.io/badge/APK-74.80%20MB-orange?style=flat-square)](#构建与打包)
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
@@ -282,8 +282,9 @@ task.onChunkReceived((res) => {
 | 检查项 | 方法 | 结果 |
 | :--- | :--- | :--- |
 | 13 个页面编译 | `cli publish app --type appResource` | 通过，0 error / 0 warning |
-| 安装包信息 | `aapt2 dump badging` | `com.deep.shuzishenghuo` / 1.0.8 / arm64-v8a |
+| 安装包信息 | `aapt2 dump badging` | `com.deep.shuzishenghuo` / 1.0.9 / arm64-v8a |
 | 用户信息取值 | 后端直连 + 模拟器实跑 | `/api/common/user/getInfo` 的 `data.userId = 1`；个人中心显示真实昵称/手机/余额，学习历史 24 条 |
+| 笔记删除 | 模拟器实跑 + 后端复查 | 删除后 `wstudyNote` 变 `null`；添加/编辑/删除全链路通过，感言删除无回归 |
 | AI 输入框字号 | 模拟器截图量字形墨高 | 34rpx；占位文字字形高 34px → 45px（+32%），发送按钮/设置面板同步放大 |
 | 下拉刷新配置 | 解包读 `assets/.../app-config.js` | 12 个页面 `enablePullDownRefresh: true` |
 | 明文放行 | `aapt2 dump xmltree` | `usesCleartextTraffic = true` |
@@ -300,6 +301,18 @@ task.onChunkReceived((res) => {
 5. **精简版未做真机回归**：体积裁剪后结构核对通过，但本机无 arm64 设备验证运行。如出现白屏/闪退，多为某个 `uni-*` 模块被裁掉，按 `packaging/README.md` 加回即可。
 
 ## 🗓️ 更新日志
+
+### v1.0.9 · 2026-11-30
+
+- 🐞 **修「学习历史笔记删不掉」**：`DELETE /api/history/note` 的两个参数原来交给 `uni.request` 的 `data`，
+  而 Android 端 DELETE 会把 `data` 当**请求体**发出去；后端用 `@RequestParam` 只从 URL 取，
+  于是回 `500 Required Long parameter 'noteId' is not present`，界面上连个说得清的提示都没有。
+  现在参数直接拼进 URL（`?noteId=…&studyHistoryId=…`），`request.uts` 的 `del()` 也不再收 `data`
+- 🐞 **失败有话说**：删除成功提示「已删除」并刷新列表；失败提示「删除失败，请重试」，
+  英文原始错误只写进 `console.log`；`noteId <= 0` 的脏数据不再提交
+- 🛡️ **同一条链路的回归**：添加笔记（whaletest/hello）、编辑保存（PUT）、删除学习感言（路径参数）全部实测通过
+- ✅ 后端复查：删除后 `/api/history/list` 里对应 `wstudyNote` 为 `null`（真删，不是只隐藏）
+- 🧹 测试时删掉的演示笔记（qqq / 1001）已用 `addNote` 接口恢复，数据与测试前一致
 
 ### v1.0.8 · 2026-11-30
 
